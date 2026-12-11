@@ -1,0 +1,12 @@
+{
+  "identifier": "jamesplotts/switchyardlink",
+  "version": "__VERSION__",
+  "name": "Switchyard Link",
+  "author": "jamesplotts",
+  "url": "https://github.com/jamesplotts/switchyardlink",
+  "description": "Shows when your mods have updates and lets you queue them from inside the game. The Switchyard mod manager installs them when you quit Railroader. Without Switchyard running, it checks railroadermods.com and tells you what's out of date.",
+  "assemblies": ["SwitchyardLink.dll"],
+  "dependencies": {
+    "required": ["rr/game >=0.6.0"]
+  }
+}

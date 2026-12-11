@@ -1,0 +1,220 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace SwitchyardLink
+{
+    // A small notice in the lower-right corner when updates are available, and a
+    // window listing them. Drawn with IMGUI at a 1080p layout scaled to the screen.
+    internal sealed class Panel : MonoBehaviour
+    {
+        internal Link Link;
+
+        private const float RefHeight = 1080f;
+        private const string SwitchyardDownload = "https://github.com/jamesplotts/switchyard/releases/latest";
+        private const string SiteModPage = "https://railroadermods.com/mod/";
+
+        private bool _open, _dismissed;
+        private Rect _window = new Rect(0, 0, 560, 440);
+        private Vector2 _scroll;
+        private readonly HashSet<string> _selected = new HashSet<string>();
+        private bool _selectionSeeded;
+        private GUIStyle _wrap, _small;
+
+        private void OnGUI()
+        {
+            if (Link == null)
+                return;
+            EnsureStyles();
+            float scale = Screen.height / RefHeight;
+            Matrix4x4 was = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale, h = Screen.height / scale;
+
+            if (!_open && !_dismissed && Link.Updates.Count > 0)
+                DrawBadge(w, h);
+
+            if (_open)
+            {
+                if (_window.x == 0 && _window.y == 0)
+                    _window.position = new Vector2((w - _window.width) / 2f, (h - _window.height) / 2f);
+                _window = GUI.Window(0x5717C4, _window, DrawWindow, "Switchyard Link");
+            }
+            GUI.matrix = was;
+        }
+
+        private void DrawBadge(float w, float h)
+        {
+            int n = Link.Updates.Count;
+            string text = Link.QueuedCount > 0
+                ? $"{Link.QueuedCount} mod update{S(Link.QueuedCount)} install when you quit"
+                : $"{n} mod update{S(n)} available";
+            var rect = new Rect(w - 330f, h - 52f, 320f, 40f);
+            if (GUI.Button(rect, text))
+            {
+                _open = true;
+                SeedSelection();
+            }
+            if (GUI.Button(new Rect(rect.x - 34f, rect.y + 8f, 26f, 24f), "x"))
+                _dismissed = true;
+        }
+
+        private void DrawWindow(int id)
+        {
+            GUILayout.Space(4);
+            switch (Link.Mode)
+            {
+                case LinkMode.Looking:
+                    GUILayout.Label("Looking for Switchyard…", _wrap);
+                    break;
+                case LinkMode.Switchyard:
+                    DrawSwitchyard();
+                    break;
+                case LinkMode.SiteOnly:
+                    DrawSiteOnly();
+                    break;
+                default:
+                    GUILayout.Label("Couldn't reach Switchyard on this computer or railroadermods.com.", _wrap);
+                    break;
+            }
+
+            if (!string.IsNullOrEmpty(Link.Error))
+                GUILayout.Label(Link.Error, _wrap);
+
+            GUILayout.FlexibleSpace();
+            GUILayout.BeginHorizontal();
+            GUI.enabled = !Link.Busy;
+            if (GUILayout.Button("Check again", GUILayout.Width(120)))
+            {
+                _selectionSeeded = false;
+                Link.CheckNow();
+            }
+            GUI.enabled = true;
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Close", GUILayout.Width(100)))
+                _open = false;
+            GUILayout.EndHorizontal();
+            GUI.DragWindow(new Rect(0, 0, 10000, 22));
+        }
+
+        private void DrawSwitchyard()
+        {
+            if (!string.IsNullOrEmpty(Link.LastResult))
+                GUILayout.Label("Last time: " + Link.LastResult + ".", _small);
+
+            if (Link.Busy && Link.Updates.Count == 0)
+            {
+                GUILayout.Label("Switchyard is checking your mods for updates…", _wrap);
+                return;
+            }
+            if (Link.Updates.Count == 0)
+            {
+                GUILayout.Label("All the mods Switchyard tracks are up to date.", _wrap);
+                return;
+            }
+            SeedSelection();
+
+            GUILayout.Label("Updates can't be installed while Railroader is running. Pick the ones you want, " +
+                            "and Switchyard installs them as soon as you quit the game.", _wrap);
+            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(210));
+            foreach (UpdateItem u in Link.Updates)
+            {
+                GUILayout.BeginHorizontal();
+                GUI.enabled = !u.BreaksPins;
+                bool on = _selected.Contains(u.Id);
+                bool now = GUILayout.Toggle(on, "", GUILayout.Width(22));
+                if (now != on)
+                {
+                    if (now) _selected.Add(u.Id); else _selected.Remove(u.Id);
+                }
+                GUI.enabled = true;
+                string kind = u.IsDll ? "code mod" : "data mod";
+                string queued = u.Queued ? "  · queued" : "";
+                GUILayout.Label($"<b>{Esc(u.Name)}</b>  {Esc(u.Installed)} → {Esc(u.Latest)}  <color=#999999>({kind}){queued}</color>", _wrap);
+                GUILayout.EndHorizontal();
+                if (u.BreaksPins)
+                    GUILayout.Label("    Held back: another mod you have needs the current version.", _small);
+                else if (!string.IsNullOrEmpty(u.Notes))
+                    GUILayout.Label("    " + Esc(FirstLines(u.Notes, 160)), _small);
+            }
+            GUILayout.EndScrollView();
+
+            Link.Relaunch = GUILayout.Toggle(Link.Relaunch, " Start Railroader again after updating (through Steam)");
+
+            GUILayout.BeginHorizontal();
+            GUI.enabled = !Link.Busy && _selected.Count > 0;
+            if (GUILayout.Button($"Update {_selected.Count} when I quit"))
+                Link.Queue(_selected.ToList(), false);
+            GUI.enabled = !Link.Busy && Link.QueuedCount > 0;
+            if (GUILayout.Button("Cancel queued updates"))
+                Link.Queue(null, false);
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+
+            if (Link.QueuedCount > 0)
+            {
+                GUILayout.Label($"{Link.QueuedCount} update{S(Link.QueuedCount)} will install when you quit Railroader.", _wrap);
+                if (GUILayout.Button("Quit Railroader now and update"))
+                    Application.Quit();
+            }
+        }
+
+        private void DrawSiteOnly()
+        {
+            if (Link.Updates.Count == 0)
+            {
+                GUILayout.Label("Switchyard isn't running. Your mods from railroadermods.com are up to date.", _wrap);
+            }
+            else
+            {
+                GUILayout.Label("Switchyard isn't running, so these can't be updated from here. " +
+                                "Start Switchyard (it will be noticed automatically) or download them from railroadermods.com.", _wrap);
+                _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(230));
+                foreach (UpdateItem u in Link.Updates)
+                {
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label($"<b>{Esc(u.Name)}</b>  {Esc(u.Installed)} → {Esc(u.Latest)}", _wrap);
+                    if (!string.IsNullOrEmpty(u.Slug) && GUILayout.Button("Open page", GUILayout.Width(100)))
+                        Application.OpenURL(SiteModPage + u.Slug);
+                    GUILayout.EndHorizontal();
+                }
+                GUILayout.EndScrollView();
+            }
+            if (GUILayout.Button("Get Switchyard (free mod manager)"))
+                Application.OpenURL(SwitchyardDownload);
+        }
+
+        // Pre-tick every update that can be installed, once per check.
+        private void SeedSelection()
+        {
+            if (_selectionSeeded || Link.Mode != LinkMode.Switchyard || Link.Busy)
+                return;
+            _selected.Clear();
+            foreach (UpdateItem u in Link.Updates)
+                if (!u.BreaksPins)
+                    _selected.Add(u.Id);
+            _selectionSeeded = true;
+        }
+
+        private void EnsureStyles()
+        {
+            if (_wrap != null)
+                return;
+            _wrap = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = true };
+            _small = new GUIStyle(_wrap) { fontSize = Mathf.Max(10, GUI.skin.label.fontSize - 2) };
+            _small.normal.textColor = new Color(0.72f, 0.72f, 0.72f);
+        }
+
+        private static string S(int n) => n == 1 ? "" : "s";
+
+        // Rich text is on, so keep mod-supplied text from injecting tags.
+        private static string Esc(string s) => (s ?? "").Replace("<", "‹").Replace(">", "›");
+
+        private static string FirstLines(string s, int max)
+        {
+            s = (s ?? "").Replace("\r", "").Replace("#", "").Trim();
+            s = string.Join(" ", s.Split(new[] { '\n' }, System.StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
+            return s.Length <= max ? s : s.Substring(0, max - 1) + "…";
+        }
+    }
+}
