@@ -19,6 +19,7 @@ namespace SwitchyardLink
     internal sealed class NewMod
     {
         public string Title, Tagline, Slug;
+        public bool Queued;
     }
 
     internal enum LinkMode
@@ -133,6 +134,23 @@ namespace SwitchyardLink
                 err => { Error = "Couldn't reach Switchyard: " + err; Busy = false; });
         }
 
+        // Install a new railroadermods.com mod when the game closes (or take it off the queue).
+        internal void QueueNewMod(string slug, bool queue)
+        {
+            var body = new JObject { ["slug"] = slug, ["queue"] = queue, ["relaunch"] = Relaunch };
+            Busy = true;
+            Send("POST", "/api/game/queue-new", body.ToString(), 60000,
+                status => { ApplyStatus(status); Busy = false; },
+                err => { Error = "Couldn't queue that mod: " + err; Busy = false; });
+        }
+
+        // The player has seen the new-mods list: Switchyard stops showing it.
+        internal void DismissNews()
+        {
+            NewMods.Clear();
+            Send("POST", "/api/site/dismiss", "{}", 5000, null, null);
+        }
+
         private void ApplyStatus(string json)
         {
             JObject o = JObject.Parse(json);
@@ -160,7 +178,11 @@ namespace SwitchyardLink
             {
                 NewMods.Clear();
                 foreach (JToken m in site["newMods"] ?? new JArray())
-                    NewMods.Add(new NewMod { Title = (string)m["title"], Tagline = (string)m["tagline"], Slug = (string)m["slug"] });
+                    NewMods.Add(new NewMod
+                    {
+                        Title = (string)m["title"], Tagline = (string)m["tagline"], Slug = (string)m["slug"],
+                        Queued = (bool?)m["queued"] ?? false,
+                    });
                 SiteModCount = (int?)site["modCount"] ?? SiteModCount;
             }
             SwitchyardVersion = (string)o["switchyardVersion"] ?? SwitchyardVersion;

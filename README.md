@@ -17,7 +17,7 @@ Click the **x** beside the notice to hide it until the next time you start the g
 
 ### New mods
 
-Switchyard remembers which mods were on [railroadermods.com](https://railroadermods.com/) at its last check. When new ones have been posted since, a second notice appears above the updates one: **"2 new mods on railroadermods.com"**. The window lists them with a button to open each mod's page.
+Switchyard remembers which mods were on [railroadermods.com](https://railroadermods.com/) at its last check. When new ones have been posted since, a second notice appears above the updates one: **"2 new mods on railroadermods.com"**. The window lists them with **Open page** and **Install when I quit**: Switchyard adds the mod and installs it along with any updates when you close the game. **Dismiss** (or the x on the notice) clears the list.
 
 ### Without Switchyard
 

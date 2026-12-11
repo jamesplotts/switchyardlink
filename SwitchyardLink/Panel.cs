@@ -82,7 +82,7 @@ namespace SwitchyardLink
             if (!_open && !_newsDismissed && Link.NewMods.Count > 0)
                 DrawNewsBadge(w, h);
 
-            if (!_open && !_dismissed && Link.Updates.Count > 0)
+            if (!_open && !_dismissed && (Link.Updates.Count > 0 || Link.QueuedCount > 0))
                 DrawBadge(w, h);
             else if (!_open)
                 DrawStartupNotice(w, h);
@@ -100,7 +100,7 @@ namespace SwitchyardLink
         {
             int n = Link.Updates.Count;
             string text = Link.QueuedCount > 0
-                ? $"{Link.QueuedCount} mod update{S(Link.QueuedCount)} install when you quit"
+                ? $"{Link.QueuedCount} mod{S(Link.QueuedCount)} install when you quit"
                 : $"{n} mod update{S(n)} available";
             var rect = new Rect(w - 460f, h - BottomMargin, 440f, 50f);
             if (GUI.Button(rect, text))
@@ -123,20 +123,36 @@ namespace SwitchyardLink
                 SeedSelection();
             }
             if (GUI.Button(new Rect(rect.x - 44f, rect.y + 9f, 34f, 32f), "x"))
+            {
                 _newsDismissed = true;
+                Link.DismissNews();
+            }
         }
 
         private void DrawNewMods()
         {
             int n = Link.NewMods.Count;
-            GUILayout.Label($"<b>New on railroadermods.com</b>  <color=#999999>{n} mod{S(n)} posted since the last check · {Link.SiteModCount} on the site now</color>", _wrap);
-            foreach (NewMod m in Link.NewMods.Take(4))
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"<b>New on railroadermods.com</b>  <color=#999999>{n} mod{S(n)} · {Link.SiteModCount} on the site now</color>", _wrap);
+            if (GUILayout.Button("Dismiss", GUILayout.Width(120)))
+                Link.DismissNews();
+            GUILayout.EndHorizontal();
+            foreach (NewMod m in Link.NewMods.Take(4).ToList())
             {
                 GUILayout.BeginHorizontal();
                 string tag = string.IsNullOrEmpty(m.Tagline) ? "" : $"  <color=#999999>{Esc(FirstLines(m.Tagline, 90))}</color>";
                 GUILayout.Label($"<b>{Esc(m.Title)}</b>{tag}", _wrap);
-                if (!string.IsNullOrEmpty(m.Slug) && GUILayout.Button("Open page", GUILayout.Width(140)))
+                if (!string.IsNullOrEmpty(m.Slug) && GUILayout.Button("Open page", GUILayout.Width(130)))
                     Application.OpenURL(SiteModPage + m.Slug);
+                GUI.enabled = !Link.Busy;
+                if (m.Queued)
+                {
+                    if (GUILayout.Button("Queued (undo)", GUILayout.Width(170)))
+                        Link.QueueNewMod(m.Slug, false);
+                }
+                else if (GUILayout.Button("Install when I quit", GUILayout.Width(210)))
+                    Link.QueueNewMod(m.Slug, true);
+                GUI.enabled = true;
                 GUILayout.EndHorizontal();
             }
             if (n > 4 && GUILayout.Button($"See all {n} on railroadermods.com"))
@@ -230,6 +246,7 @@ namespace SwitchyardLink
             if (Link.Updates.Count == 0)
             {
                 GUILayout.Label($"All {Link.Tracked} mods Switchyard tracks are up to date (Switchyard {Link.SwitchyardVersion}).", _wrap);
+                DrawQueued();
                 return;
             }
             SeedSelection();
@@ -278,12 +295,26 @@ namespace SwitchyardLink
             GUI.enabled = true;
             GUILayout.EndHorizontal();
 
-            if (Link.QueuedCount > 0)
+            DrawQueued();
+        }
+
+        private void DrawQueued()
+        {
+            if (Link.QueuedCount == 0)
+                return;
+            GUILayout.Label($"{Link.QueuedCount} mod{S(Link.QueuedCount)} will install when you quit Railroader.", _wrap);
+            if (Link.Updates.Count == 0)
             {
-                GUILayout.Label($"{Link.QueuedCount} update{S(Link.QueuedCount)} will install when you quit Railroader.", _wrap);
-                if (GUILayout.Button("Quit Railroader now and update"))
-                    Application.Quit();
+                bool relaunch = GUILayout.Toggle(Link.Relaunch, " Start Railroader again afterwards (through Steam)");
+                if (relaunch != Link.Relaunch)
+                {
+                    Link.Relaunch = relaunch;
+                    if (!Link.Busy)
+                        Link.Queue(new string[0], true);
+                }
             }
+            if (GUILayout.Button("Quit Railroader now and install"))
+                Application.Quit();
         }
 
         // Pre-tick every update that can be installed, once per check.
