@@ -13,9 +13,10 @@ namespace SwitchyardLink
         private const float RefHeight = 1080f;
         private const string SwitchyardDownload = "https://github.com/jamesplotts/switchyard/releases/latest";
         private const string SiteModPage = "https://railroadermods.com/mod/";
+        private const string SiteHome = "https://railroadermods.com/";
 
         private const float NoticeSeconds = 10f;
-        private bool _open, _dismissed;
+        private bool _open, _dismissed, _newsDismissed;
         private int _noticeForCheck;      // which check the "all good" notice belongs to
         private float _noticeUntil = -1f;
         private Rect _windowRect = new Rect(0, 0, 780, 600);
@@ -78,6 +79,9 @@ namespace SwitchyardLink
                 e.Use();
             }
 
+            if (!_open && !_newsDismissed && Link.NewMods.Count > 0)
+                DrawNewsBadge(w, h);
+
             if (!_open && !_dismissed && Link.Updates.Count > 0)
                 DrawBadge(w, h);
             else if (!_open)
@@ -106,6 +110,38 @@ namespace SwitchyardLink
             }
             if (GUI.Button(new Rect(rect.x - 44f, rect.y + 9f, 34f, 32f), "x"))
                 _dismissed = true;
+        }
+
+        // New mods on railroadermods.com since the last check: a second button above the update one.
+        private void DrawNewsBadge(float w, float h)
+        {
+            int n = Link.NewMods.Count;
+            var rect = new Rect(w - 460f, h - BottomMargin - 60f, 440f, 50f);
+            if (GUI.Button(rect, $"{n} new mod{S(n)} on railroadermods.com"))
+            {
+                _open = true;
+                SeedSelection();
+            }
+            if (GUI.Button(new Rect(rect.x - 44f, rect.y + 9f, 34f, 32f), "x"))
+                _newsDismissed = true;
+        }
+
+        private void DrawNewMods()
+        {
+            int n = Link.NewMods.Count;
+            GUILayout.Label($"<b>New on railroadermods.com</b>  <color=#999999>{n} mod{S(n)} posted since the last check · {Link.SiteModCount} on the site now</color>", _wrap);
+            foreach (NewMod m in Link.NewMods.Take(4))
+            {
+                GUILayout.BeginHorizontal();
+                string tag = string.IsNullOrEmpty(m.Tagline) ? "" : $"  <color=#999999>{Esc(FirstLines(m.Tagline, 90))}</color>";
+                GUILayout.Label($"<b>{Esc(m.Title)}</b>{tag}", _wrap);
+                if (!string.IsNullOrEmpty(m.Slug) && GUILayout.Button("Open page", GUILayout.Width(140)))
+                    Application.OpenURL(SiteModPage + m.Slug);
+                GUILayout.EndHorizontal();
+            }
+            if (n > 4 && GUILayout.Button($"See all {n} on railroadermods.com"))
+                Application.OpenURL(SiteHome);
+            GUILayout.Space(10);
         }
 
         // After each first-time check with nothing to update, say so briefly, so players can
@@ -144,6 +180,11 @@ namespace SwitchyardLink
         private void DrawWindow(int id)
         {
             GUILayout.Space(4);
+            if (Link.NewMods.Count > 0)
+            {
+                _newsDismissed = true; // seen
+                DrawNewMods();
+            }
             switch (Link.Mode)
             {
                 case LinkMode.Looking:

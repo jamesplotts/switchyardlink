@@ -18,6 +18,11 @@ namespace SwitchyardLink
         public bool IsDll, BreaksPins, Queued;
     }
 
+    internal sealed class NewMod
+    {
+        public string Title, Tagline, Slug;
+    }
+
     internal enum LinkMode
     {
         Looking,    // first check still running
@@ -38,6 +43,9 @@ namespace SwitchyardLink
 
         internal LinkMode Mode = LinkMode.Looking;
         internal readonly List<UpdateItem> Updates = new List<UpdateItem>();
+        // Mods new on railroadermods.com since Switchyard's previous check (Switchyard remembers the list).
+        internal readonly List<NewMod> NewMods = new List<NewMod>();
+        internal int SiteModCount;
         internal bool Busy, Relaunch;
         internal string Error = "", LastResult = "";
         internal int QueuedCount, Tracked;
@@ -145,6 +153,13 @@ namespace SwitchyardLink
                 Relaunch = (bool?)o["relaunch"] ?? Relaunch;
             LastResult = (string)o["lastResult"] ?? "";
             Tracked = (int?)o["tracked"] ?? Tracked;
+            if (o["site"] is JObject site)
+            {
+                NewMods.Clear();
+                foreach (JToken m in site["newMods"] ?? new JArray())
+                    NewMods.Add(new NewMod { Title = (string)m["title"], Tagline = (string)m["tagline"], Slug = (string)m["slug"] });
+                SiteModCount = (int?)site["modCount"] ?? SiteModCount;
+            }
             SwitchyardVersion = (string)o["switchyardVersion"] ?? SwitchyardVersion;
         }
 
@@ -157,6 +172,7 @@ namespace SwitchyardLink
                 req.timeout = 20;
                 yield return req.SendWebRequest();
                 Updates.Clear();
+                NewMods.Clear();
                 QueuedCount = 0;
                 if (req.result != UnityWebRequest.Result.Success)
                 {
