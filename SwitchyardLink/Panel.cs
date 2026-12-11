@@ -18,7 +18,7 @@ namespace SwitchyardLink
         private bool _open, _dismissed;
         private int _noticeForCheck;      // which check the "all good" notice belongs to
         private float _noticeUntil = -1f;
-        private Rect _windowRect = new Rect(0, 0, 580, 460);
+        private Rect _windowRect = new Rect(0, 0, 780, 600);
         private Vector2 _scroll;
         private readonly HashSet<string> _selected = new HashSet<string>();
         private bool _selectionSeeded;
@@ -98,13 +98,13 @@ namespace SwitchyardLink
             string text = Link.QueuedCount > 0
                 ? $"{Link.QueuedCount} mod update{S(Link.QueuedCount)} install when you quit"
                 : $"{n} mod update{S(n)} available";
-            var rect = new Rect(w - 340f, h - BottomMargin, 320f, 40f);
+            var rect = new Rect(w - 460f, h - BottomMargin, 440f, 50f);
             if (GUI.Button(rect, text))
             {
                 _open = true;
                 SeedSelection();
             }
-            if (GUI.Button(new Rect(rect.x - 34f, rect.y + 8f, 26f, 24f), "x"))
+            if (GUI.Button(new Rect(rect.x - 44f, rect.y + 9f, 34f, 32f), "x"))
                 _dismissed = true;
         }
 
@@ -136,9 +136,9 @@ namespace SwitchyardLink
                     text = "Switchyard Link: couldn't reach Switchyard or railroadermods.com";
                     break;
             }
-            var rect = new Rect(w - 660f, h - BottomMargin, 640f, 40f);
+            var rect = new Rect(w - 900f, h - BottomMargin, 880f, 50f);
             GUI.Box(rect, "");
-            GUI.Label(new Rect(rect.x + 12f, rect.y + 10f, rect.width - 24f, 24f), text + "   (Ctrl+Shift+U)", _wrap);
+            GUI.Label(new Rect(rect.x + 14f, rect.y + 12f, rect.width - 28f, 30f), text + "   (Ctrl+Shift+U)", _wrap);
         }
 
         private void DrawWindow(int id)
@@ -166,14 +166,14 @@ namespace SwitchyardLink
             GUILayout.FlexibleSpace();
             GUILayout.BeginHorizontal();
             GUI.enabled = !Link.Busy;
-            if (GUILayout.Button("Check again", GUILayout.Width(120)))
+            if (GUILayout.Button("Check again", GUILayout.Width(160)))
             {
                 _selectionSeeded = false;
                 Link.CheckNow();
             }
             GUI.enabled = true;
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", GUILayout.Width(100)))
+            if (GUILayout.Button("Close", GUILayout.Width(130)))
                 _open = false;
             GUILayout.EndHorizontal();
             GUI.DragWindow(new Rect(0, 0, 10000, 22));
@@ -198,13 +198,13 @@ namespace SwitchyardLink
 
             GUILayout.Label("Updates can't be installed while Railroader is running. Pick the ones you want, " +
                             "and Switchyard installs them as soon as you quit the game.", _wrap);
-            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(210));
+            _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(270));
             foreach (UpdateItem u in Link.Updates)
             {
                 GUILayout.BeginHorizontal();
                 GUI.enabled = !u.BreaksPins;
                 bool on = _selected.Contains(u.Id);
-                bool now = GUILayout.Toggle(on, "", GUILayout.Width(22));
+                bool now = GUILayout.Toggle(on, "", GUILayout.Width(28));
                 if (now != on)
                 {
                     if (now) _selected.Add(u.Id); else _selected.Remove(u.Id);
@@ -258,12 +258,12 @@ namespace SwitchyardLink
             {
                 GUILayout.Label("Switchyard isn't running, so these can't be updated from here. " +
                                 "Start Switchyard (it will be noticed automatically) or download them from railroadermods.com.", _wrap);
-                _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(230));
+                _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(300));
                 foreach (UpdateItem u in Link.Updates)
                 {
                     GUILayout.BeginHorizontal();
                     GUILayout.Label($"<b>{Esc(u.Name)}</b>  {Esc(u.Installed)} → {Esc(u.Latest)}", _wrap);
-                    if (!string.IsNullOrEmpty(u.Slug) && GUILayout.Button("Open page", GUILayout.Width(100)))
+                    if (!string.IsNullOrEmpty(u.Slug) && GUILayout.Button("Open page", GUILayout.Width(140)))
                         Application.OpenURL(SiteModPage + u.Slug);
                     GUILayout.EndHorizontal();
                 }
@@ -295,12 +295,12 @@ namespace SwitchyardLink
             Texture2D btnHover = Solid(new Color(0.94f, 0.49f, 0.10f, 1f)); // RailroaderMods orange
             Texture2D btnDown = Solid(new Color(0.70f, 0.36f, 0.07f, 1f));
 
-            _window = new GUIStyle(GUI.skin.window) { padding = new RectOffset(14, 14, 30, 12), fontSize = 16 };
+            _window = new GUIStyle(GUI.skin.window) { padding = new RectOffset(18, 18, 38, 16), fontSize = 22 };
             _window.normal.background = _window.onNormal.background = bg;
             _window.normal.textColor = _window.onNormal.textColor = new Color(0.94f, 0.49f, 0.10f);
             _window.fontStyle = FontStyle.Bold;
 
-            _button = new GUIStyle(GUI.skin.button) { fontSize = 14 };
+            _button = new GUIStyle(GUI.skin.button) { fontSize = 19, padding = new RectOffset(12, 12, 7, 7) };
             _button.normal.background = btn;
             _button.hover.background = btnHover;
             _button.active.background = btnDown;
@@ -309,14 +309,14 @@ namespace SwitchyardLink
             _box = new GUIStyle(GUI.skin.box);
             _box.normal.background = bg;
 
-            _label = new GUIStyle(GUI.skin.label) { fontSize = 14 };
+            _label = new GUIStyle(GUI.skin.label) { fontSize = 19 };
             _label.normal.textColor = text;
 
-            _toggle = new GUIStyle(GUI.skin.toggle) { fontSize = 14 };
+            _toggle = new GUIStyle(GUI.skin.toggle) { fontSize = 19 };
             _toggle.normal.textColor = _toggle.onNormal.textColor = _toggle.hover.textColor = _toggle.onHover.textColor = text;
 
             _wrap = new GUIStyle(_label) { wordWrap = true, richText = true };
-            _small = new GUIStyle(_wrap) { fontSize = 12 };
+            _small = new GUIStyle(_wrap) { fontSize = 16 };
             _small.normal.textColor = new Color(0.72f, 0.72f, 0.72f);
         }
 
