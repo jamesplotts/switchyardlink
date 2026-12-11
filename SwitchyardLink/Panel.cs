@@ -18,17 +18,51 @@ namespace SwitchyardLink
         private bool _open, _dismissed;
         private int _noticeForCheck;      // which check the "all good" notice belongs to
         private float _noticeUntil = -1f;
-        private Rect _window = new Rect(0, 0, 560, 440);
+        private Rect _windowRect = new Rect(0, 0, 580, 460);
         private Vector2 _scroll;
         private readonly HashSet<string> _selected = new HashSet<string>();
         private bool _selectionSeeded;
         private GUIStyle _wrap, _small;
+
+        // Solid dark styles: the default IMGUI skin is see-through and hard to read over the game.
+        private const float BottomMargin = 150f; // clear of the game's version text
+        private GUIStyle _window, _button, _box, _label, _toggle;
+        private readonly List<Texture2D> _textures = new List<Texture2D>();
 
         private void OnGUI()
         {
             if (Link == null)
                 return;
             EnsureStyles();
+            GUISkin skin = GUI.skin;
+            GUIStyle oldButton = skin.button, oldBox = skin.box, oldLabel = skin.label, oldToggle = skin.toggle;
+            skin.button = _button;
+            skin.box = _box;
+            skin.label = _label;
+            skin.toggle = _toggle;
+            try
+            {
+                Draw();
+            }
+            finally
+            {
+                // Put the shared skin back so other mods' windows look as before.
+                skin.button = oldButton;
+                skin.box = oldBox;
+                skin.label = oldLabel;
+                skin.toggle = oldToggle;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (Texture2D t in _textures)
+                if (t != null)
+                    Destroy(t);
+        }
+
+        private void Draw()
+        {
             float scale = Screen.height / RefHeight;
             Matrix4x4 was = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
@@ -51,9 +85,9 @@ namespace SwitchyardLink
 
             if (_open)
             {
-                if (_window.x == 0 && _window.y == 0)
-                    _window.position = new Vector2((w - _window.width) / 2f, (h - _window.height) / 2f);
-                _window = GUI.Window(0x5717C4, _window, DrawWindow, "Switchyard Link");
+                if (_windowRect.x == 0 && _windowRect.y == 0)
+                    _windowRect.position = new Vector2((w - _windowRect.width) / 2f, (h - _windowRect.height) / 2f);
+                _windowRect = GUI.Window(0x5717C4, _windowRect, DrawWindow, "Switchyard Link", _window);
             }
             GUI.matrix = was;
         }
@@ -64,7 +98,7 @@ namespace SwitchyardLink
             string text = Link.QueuedCount > 0
                 ? $"{Link.QueuedCount} mod update{S(Link.QueuedCount)} install when you quit"
                 : $"{n} mod update{S(n)} available";
-            var rect = new Rect(w - 330f, h - 52f, 320f, 40f);
+            var rect = new Rect(w - 340f, h - BottomMargin, 320f, 40f);
             if (GUI.Button(rect, text))
             {
                 _open = true;
@@ -78,7 +112,7 @@ namespace SwitchyardLink
         // tell the mod is working.
         private void DrawStartupNotice(float w, float h)
         {
-            if (Link.Checks == 0 || Link.Updates.Count > 0)
+            if (Link.Checks == 0 || Link.Updates.Count > 0 || _dismissed)
                 return;
             if (_noticeForCheck == 0)
             {
@@ -91,7 +125,9 @@ namespace SwitchyardLink
             switch (Link.Mode)
             {
                 case LinkMode.Switchyard:
-                    text = $"Switchyard Link: connected to Switchyard {Link.SwitchyardVersion} · all {Link.Tracked} mods up to date";
+                    text = string.IsNullOrEmpty(Link.LastResult)
+                        ? $"Switchyard Link: connected to Switchyard {Link.SwitchyardVersion} · all {Link.Tracked} mods up to date"
+                        : $"Switchyard: {Link.LastResult} · all {Link.Tracked} mods up to date";
                     break;
                 case LinkMode.SiteOnly:
                     text = "Switchyard Link: Switchyard isn't running · your mods match railroadermods.com";
@@ -100,7 +136,7 @@ namespace SwitchyardLink
                     text = "Switchyard Link: couldn't reach Switchyard or railroadermods.com";
                     break;
             }
-            var rect = new Rect(w - 610f, h - 52f, 600f, 40f);
+            var rect = new Rect(w - 660f, h - BottomMargin, 640f, 40f);
             GUI.Box(rect, "");
             GUI.Label(new Rect(rect.x + 12f, rect.y + 10f, rect.width - 24f, 24f), text + "   (Ctrl+Shift+U)", _wrap);
         }
@@ -185,7 +221,14 @@ namespace SwitchyardLink
             }
             GUILayout.EndScrollView();
 
-            Link.Relaunch = GUILayout.Toggle(Link.Relaunch, " Start Railroader again after updating (through Steam)");
+            bool relaunch = GUILayout.Toggle(Link.Relaunch, " Start Railroader again after updating (through Steam)");
+            if (relaunch != Link.Relaunch)
+            {
+                Link.Relaunch = relaunch;
+                // Already queued: tell Switchyard about the new choice now.
+                if (Link.QueuedCount > 0 && !Link.Busy)
+                    Link.Queue(Link.Updates.Where(u => u.Queued).Select(u => u.Id).ToList(), false);
+            }
 
             GUILayout.BeginHorizontal();
             GUI.enabled = !Link.Busy && _selected.Count > 0;
@@ -246,9 +289,44 @@ namespace SwitchyardLink
         {
             if (_wrap != null)
                 return;
-            _wrap = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = true };
-            _small = new GUIStyle(_wrap) { fontSize = Mathf.Max(10, GUI.skin.label.fontSize - 2) };
+            Color text = new Color(0.93f, 0.92f, 0.89f);
+            Texture2D bg = Solid(new Color(0.10f, 0.10f, 0.11f, 0.98f));
+            Texture2D btn = Solid(new Color(0.24f, 0.24f, 0.26f, 1f));
+            Texture2D btnHover = Solid(new Color(0.94f, 0.49f, 0.10f, 1f)); // RailroaderMods orange
+            Texture2D btnDown = Solid(new Color(0.70f, 0.36f, 0.07f, 1f));
+
+            _window = new GUIStyle(GUI.skin.window) { padding = new RectOffset(14, 14, 30, 12), fontSize = 16 };
+            _window.normal.background = _window.onNormal.background = bg;
+            _window.normal.textColor = _window.onNormal.textColor = new Color(0.94f, 0.49f, 0.10f);
+            _window.fontStyle = FontStyle.Bold;
+
+            _button = new GUIStyle(GUI.skin.button) { fontSize = 14 };
+            _button.normal.background = btn;
+            _button.hover.background = btnHover;
+            _button.active.background = btnDown;
+            _button.normal.textColor = _button.hover.textColor = _button.active.textColor = text;
+
+            _box = new GUIStyle(GUI.skin.box);
+            _box.normal.background = bg;
+
+            _label = new GUIStyle(GUI.skin.label) { fontSize = 14 };
+            _label.normal.textColor = text;
+
+            _toggle = new GUIStyle(GUI.skin.toggle) { fontSize = 14 };
+            _toggle.normal.textColor = _toggle.onNormal.textColor = _toggle.hover.textColor = _toggle.onHover.textColor = text;
+
+            _wrap = new GUIStyle(_label) { wordWrap = true, richText = true };
+            _small = new GUIStyle(_wrap) { fontSize = 12 };
             _small.normal.textColor = new Color(0.72f, 0.72f, 0.72f);
+        }
+
+        private Texture2D Solid(Color c)
+        {
+            var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixel(0, 0, c);
+            t.Apply();
+            _textures.Add(t);
+            return t;
         }
 
         private static string S(int n) => n == 1 ? "" : "s";

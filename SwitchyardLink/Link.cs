@@ -239,7 +239,7 @@ namespace SwitchyardLink
             try
             {
                 HttpWebRequest req = NewRequest("POST", "/api/game/exit", 1500);
-                byte[] body = Encoding.UTF8.GetBytes("{}");
+                byte[] body = Encoding.UTF8.GetBytes(Relaunch ? "{\"relaunch\":true}" : "{\"relaunch\":false}");
                 req.ContentLength = body.Length;
                 using (Stream s = req.GetRequestStream())
                     s.Write(body, 0, body.Length);
