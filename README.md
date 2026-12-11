@@ -8,20 +8,24 @@ Railroader keeps every mod's files open while it runs, so mods can't be updated 
 
 ## Using it
 
-1. Install [Switchyard](https://github.com/jamesplotts/switchyard/releases/latest) (version 0.3.0 or newer) and keep it running while you play.
+1. Install [Switchyard](https://github.com/jamesplotts/switchyard/releases/latest) (version 0.4.0 or newer) and keep it running while you play.
 2. When updates are available, a notice appears in the lower-right corner: **"3 mod updates available"**. Click it.
 3. Tick the updates you want and press **Update … when I quit**. Optionally tick **Start Railroader again after updating**.
 4. Quit Railroader (or press **Quit Railroader now and update**). Switchyard installs the updates and keeps a backup of each old version, so you can roll back in Switchyard.
 
 Click the **x** beside the notice to hide it until the next time you start the game.
 
+### New mods
+
+Switchyard remembers which mods were on [railroadermods.com](https://railroadermods.com/) at its last check. When new ones have been posted since, a second notice appears above the updates one: **"2 new mods on railroadermods.com"**. The window lists them with a button to open each mod's page.
+
 ### Without Switchyard
 
-If Switchyard isn't running, the mod compares your installed mods with [railroadermods.com](https://railroadermods.com/) and lists the ones with newer versions, with a button to open each mod's page. If you start Switchyard while the game is running, the mod notices within 30 seconds.
+If Switchyard isn't running, the mod says so and does nothing else. If you start Switchyard while the game is running, the mod notices within 30 seconds.
 
 ## Privacy
 
-The mod only talks to Switchyard on your own computer (`http://127.0.0.1`) and, when Switchyard isn't running, downloads the public catalog from `https://railroadermods.com/mods.json`. It sends nothing about you or your game.
+The mod only talks to Switchyard on your own computer (`http://127.0.0.1`). It never connects to the internet itself; Switchyard does all the checking. The "Open page" buttons open the page in your web browser only when you click them.
 
 ## Building
 

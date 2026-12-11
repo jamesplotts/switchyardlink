@@ -165,11 +165,8 @@ namespace SwitchyardLink
                         ? $"Switchyard Link: connected to Switchyard {Link.SwitchyardVersion} · all {Link.Tracked} mods up to date"
                         : $"Switchyard: {Link.LastResult} · all {Link.Tracked} mods up to date";
                     break;
-                case LinkMode.SiteOnly:
-                    text = "Switchyard Link: Switchyard isn't running · your mods match railroadermods.com";
-                    break;
                 default:
-                    text = "Switchyard Link: couldn't reach Switchyard or railroadermods.com";
+                    text = "Switchyard Link: Switchyard isn't running";
                     break;
             }
             var rect = new Rect(w - 900f, h - BottomMargin, 880f, 50f);
@@ -193,11 +190,11 @@ namespace SwitchyardLink
                 case LinkMode.Switchyard:
                     DrawSwitchyard();
                     break;
-                case LinkMode.SiteOnly:
-                    DrawSiteOnly();
-                    break;
                 default:
-                    GUILayout.Label("Couldn't reach Switchyard on this computer or railroadermods.com.", _wrap);
+                    GUILayout.Label("Switchyard isn't running. Start it to see mod updates and new mods here " +
+                                    "(it will be noticed automatically). This mod only talks to Switchyard on this computer.", _wrap);
+                    if (GUILayout.Button("Get Switchyard (free mod manager)"))
+                        Application.OpenURL(SwitchyardDownload);
                     break;
             }
 
@@ -287,31 +284,6 @@ namespace SwitchyardLink
                 if (GUILayout.Button("Quit Railroader now and update"))
                     Application.Quit();
             }
-        }
-
-        private void DrawSiteOnly()
-        {
-            if (Link.Updates.Count == 0)
-            {
-                GUILayout.Label("Switchyard isn't running. Your mods from railroadermods.com are up to date.", _wrap);
-            }
-            else
-            {
-                GUILayout.Label("Switchyard isn't running, so these can't be updated from here. " +
-                                "Start Switchyard (it will be noticed automatically) or download them from railroadermods.com.", _wrap);
-                _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.Height(300));
-                foreach (UpdateItem u in Link.Updates)
-                {
-                    GUILayout.BeginHorizontal();
-                    GUILayout.Label($"<b>{Esc(u.Name)}</b>  {Esc(u.Installed)} → {Esc(u.Latest)}", _wrap);
-                    if (!string.IsNullOrEmpty(u.Slug) && GUILayout.Button("Open page", GUILayout.Width(140)))
-                        Application.OpenURL(SiteModPage + u.Slug);
-                    GUILayout.EndHorizontal();
-                }
-                GUILayout.EndScrollView();
-            }
-            if (GUILayout.Button("Get Switchyard (free mod manager)"))
-                Application.OpenURL(SwitchyardDownload);
         }
 
         // Pre-tick every update that can be installed, once per check.

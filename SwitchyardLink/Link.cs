@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -8,13 +7,12 @@ using System.Text;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
-using UnityEngine.Networking;
 
 namespace SwitchyardLink
 {
     internal sealed class UpdateItem
     {
-        public string Id, Name, Installed, Latest, Notes, Slug;
+        public string Id, Name, Installed, Latest, Notes;
         public bool IsDll, BreaksPins, Queued;
     }
 
@@ -27,19 +25,16 @@ namespace SwitchyardLink
     {
         Looking,    // first check still running
         Switchyard, // Switchyard is running: can queue updates
-        SiteOnly,   // Switchyard not running: updates found via railroadermods.com
-        Offline,    // neither reachable
+        Offline,    // Switchyard not running on this computer
     }
 
-    // Talks to the Switchyard mod manager on this computer (http://127.0.0.1:<port>).
-    // Switchyard installs queued updates after the game closes, because the game keeps
-    // every mod's files open while it runs. Without Switchyard, it compares installed
-    // mods with railroadermods.com.
+    // Talks to the Switchyard mod manager on this computer (http://127.0.0.1:<port>) and
+    // nothing else: Switchyard does all the internet traffic. Switchyard installs queued
+    // updates after the game closes, because the game keeps every mod's files open while it runs.
     internal sealed class Link : MonoBehaviour
     {
         private const int DefaultPort = 17420;
         private const float HeartbeatEvery = 10f, RetryEvery = 30f;
-        private const string SiteCatalog = "https://railroadermods.com/mods.json";
 
         internal LinkMode Mode = LinkMode.Looking;
         internal readonly List<UpdateItem> Updates = new List<UpdateItem>();
@@ -81,7 +76,7 @@ namespace SwitchyardLink
                 Send("POST", "/api/game/heartbeat", "{}", 3000, null, null);
             }
             // Switchyard may be started after the game: look for it now and then.
-            if ((Mode == LinkMode.SiteOnly || Mode == LinkMode.Offline) && !Busy && now >= _nextRetry)
+            if (Mode == LinkMode.Offline && !Busy && now >= _nextRetry)
             {
                 _nextRetry = now + RetryEvery;
                 _base = "http://127.0.0.1:" + ReadPort();
@@ -89,7 +84,7 @@ namespace SwitchyardLink
             }
         }
 
-        // Full check: Switchyard first (it checks every tracked mod's repo), else the site.
+        // Full check: Switchyard checks every tracked mod's repo and railroadermods.com.
         internal void CheckNow()
         {
             if (Busy)
@@ -112,7 +107,15 @@ namespace SwitchyardLink
                         },
                         err => { Error = "Switchyard couldn't check for updates: " + err; Busy = false; Checks++; });
                 },
-                _ => StartCoroutine(CheckSite()));
+                _ =>
+                {
+                    Mode = LinkMode.Offline;
+                    Updates.Clear();
+                    NewMods.Clear();
+                    QueuedCount = 0;
+                    Busy = false;
+                    Checks++;
+                });
         }
 
         // Queue updates to install when the game closes (ids empty and all=false clears the queue).
@@ -161,89 +164,6 @@ namespace SwitchyardLink
                 SiteModCount = (int?)site["modCount"] ?? SiteModCount;
             }
             SwitchyardVersion = (string)o["switchyardVersion"] ?? SwitchyardVersion;
-        }
-
-        // Without Switchyard: compare Mods/*/Info.json versions with railroadermods.com.
-        private IEnumerator CheckSite()
-        {
-            Dictionary<string, (string name, string version)> installed = ScanInstalledMods();
-            using (UnityWebRequest req = UnityWebRequest.Get(SiteCatalog))
-            {
-                req.timeout = 20;
-                yield return req.SendWebRequest();
-                Updates.Clear();
-                NewMods.Clear();
-                QueuedCount = 0;
-                if (req.result != UnityWebRequest.Result.Success)
-                {
-                    Mode = LinkMode.Offline;
-                    Error = "Couldn't reach Switchyard or railroadermods.com.";
-                    Busy = false;
-                    Checks++;
-                    yield break;
-                }
-                try
-                {
-                    foreach (JToken m in JArray.Parse(req.downloadHandler.text))
-                    {
-                        string id = ((string)m["identifier"] ?? "").ToLowerInvariant();
-                        if (id == "" || !installed.TryGetValue(id, out var mine))
-                            continue;
-                        string latest = (string)m["version"] ?? "";
-                        if (Versions.Compare(latest, mine.version) <= 0)
-                            continue;
-                        Updates.Add(new UpdateItem
-                        {
-                            Id = id,
-                            Name = (string)m["title"] ?? mine.name,
-                            Installed = mine.version,
-                            Latest = latest,
-                            Notes = (string)m["tagline"],
-                            Slug = (string)m["slug"],
-                            IsDll = (string)m["kind"] == "dll",
-                        });
-                    }
-                    Updates.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-                    Mode = LinkMode.SiteOnly;
-                    Tracked = installed.Count;
-                    ModEntry.Log?.Info($"SwitchyardLink: Switchyard not running; compared {installed.Count} installed mods with railroadermods.com, {Updates.Count} update(s)");
-                }
-                catch (Exception ex)
-                {
-                    Mode = LinkMode.Offline;
-                    Error = "Couldn't read the railroadermods.com catalog: " + ex.Message;
-                }
-            }
-            Busy = false;
-            Checks++;
-        }
-
-        private Dictionary<string, (string name, string version)> ScanInstalledMods()
-        {
-            var found = new Dictionary<string, (string name, string version)>();
-            if (_railroaderDocs == null)
-                return found;
-            string modsDir = Path.Combine(_railroaderDocs, "Mods");
-            if (!Directory.Exists(modsDir))
-                return found;
-            foreach (string dir in Directory.GetDirectories(modsDir))
-            {
-                string info = Path.Combine(dir, "Info.json");
-                if (!File.Exists(info))
-                    continue;
-                try
-                {
-                    JObject o = JObject.Parse(File.ReadAllText(info));
-                    string id = ((string)o["identifier"] ?? "").ToLowerInvariant();
-                    if (id != "")
-                        found[id] = ((string)o["name"] ?? Path.GetFileName(dir), (string)o["version"] ?? "");
-                }
-                catch (Exception)
-                {
-                    // A broken Info.json in someone else's mod is not our problem.
-                }
-            }
-            return found;
         }
 
         // Tell Switchyard the game is closing so it can install the queue. Must be
@@ -351,26 +271,5 @@ namespace SwitchyardLink
             string fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Railroader");
             return Directory.Exists(fallback) ? fallback : null;
         }
-    }
-
-    internal static class Versions
-    {
-        // Compares "v1.2.10" style versions numerically; non-numeric parts compare as text.
-        public static int Compare(string a, string b)
-        {
-            string[] pa = Clean(a).Split('.', '-', '+'), pb = Clean(b).Split('.', '-', '+');
-            for (int i = 0; i < Math.Max(pa.Length, pb.Length); i++)
-            {
-                string x = i < pa.Length ? pa[i] : "0", y = i < pb.Length ? pb[i] : "0";
-                int c = int.TryParse(x, out int nx) && int.TryParse(y, out int ny)
-                    ? nx.CompareTo(ny)
-                    : string.Compare(x, y, StringComparison.OrdinalIgnoreCase);
-                if (c != 0)
-                    return c;
-            }
-            return 0;
-        }
-
-        private static string Clean(string v) => (v ?? "").Trim().TrimStart('v', 'V');
     }
 }
