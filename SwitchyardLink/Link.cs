@@ -40,7 +40,9 @@ namespace SwitchyardLink
         internal readonly List<UpdateItem> Updates = new List<UpdateItem>();
         internal bool Busy, Relaunch;
         internal string Error = "", LastResult = "";
-        internal int QueuedCount;
+        internal int QueuedCount, Tracked;
+        internal string SwitchyardVersion = "";
+        internal int Checks; // finished checks, so the panel can show a one-time "all good" notice
 
         private string _base;
         private string _railroaderDocs;
@@ -93,8 +95,14 @@ namespace SwitchyardLink
                     Mode = LinkMode.Switchyard;
                     ApplyStatus(status);
                     Send("POST", "/api/game/check", "{}", 180000,
-                        checkedStatus => { ApplyStatus(checkedStatus); Busy = false; },
-                        err => { Error = "Switchyard couldn't check for updates: " + err; Busy = false; });
+                        checkedStatus =>
+                        {
+                            ApplyStatus(checkedStatus);
+                            Busy = false;
+                            Checks++;
+                            ModEntry.Log?.Info($"SwitchyardLink: connected to Switchyard {SwitchyardVersion} at {_base}; {Tracked} mods tracked, {Updates.Count} update(s)");
+                        },
+                        err => { Error = "Switchyard couldn't check for updates: " + err; Busy = false; Checks++; });
                 },
                 _ => StartCoroutine(CheckSite()));
         }
@@ -136,6 +144,8 @@ namespace SwitchyardLink
             if (QueuedCount > 0)
                 Relaunch = (bool?)o["relaunch"] ?? Relaunch;
             LastResult = (string)o["lastResult"] ?? "";
+            Tracked = (int?)o["tracked"] ?? Tracked;
+            SwitchyardVersion = (string)o["switchyardVersion"] ?? SwitchyardVersion;
         }
 
         // Without Switchyard: compare Mods/*/Info.json versions with railroadermods.com.
@@ -153,6 +163,7 @@ namespace SwitchyardLink
                     Mode = LinkMode.Offline;
                     Error = "Couldn't reach Switchyard or railroadermods.com.";
                     Busy = false;
+                    Checks++;
                     yield break;
                 }
                 try
@@ -178,6 +189,8 @@ namespace SwitchyardLink
                     }
                     Updates.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
                     Mode = LinkMode.SiteOnly;
+                    Tracked = installed.Count;
+                    ModEntry.Log?.Info($"SwitchyardLink: Switchyard not running; compared {installed.Count} installed mods with railroadermods.com, {Updates.Count} update(s)");
                 }
                 catch (Exception ex)
                 {
@@ -186,6 +199,7 @@ namespace SwitchyardLink
                 }
             }
             Busy = false;
+            Checks++;
         }
 
         private Dictionary<string, (string name, string version)> ScanInstalledMods()

@@ -14,7 +14,10 @@ namespace SwitchyardLink
         private const string SwitchyardDownload = "https://github.com/jamesplotts/switchyard/releases/latest";
         private const string SiteModPage = "https://railroadermods.com/mod/";
 
+        private const float NoticeSeconds = 10f;
         private bool _open, _dismissed;
+        private int _noticeForCheck;      // which check the "all good" notice belongs to
+        private float _noticeUntil = -1f;
         private Rect _window = new Rect(0, 0, 560, 440);
         private Vector2 _scroll;
         private readonly HashSet<string> _selected = new HashSet<string>();
@@ -31,8 +34,20 @@ namespace SwitchyardLink
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             float w = Screen.width / scale, h = Screen.height / scale;
 
+            // Ctrl+Shift+U opens or closes the window at any time.
+            Event e = Event.current;
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.U && e.control && e.shift)
+            {
+                _open = !_open;
+                if (_open)
+                    SeedSelection();
+                e.Use();
+            }
+
             if (!_open && !_dismissed && Link.Updates.Count > 0)
                 DrawBadge(w, h);
+            else if (!_open)
+                DrawStartupNotice(w, h);
 
             if (_open)
             {
@@ -57,6 +72,37 @@ namespace SwitchyardLink
             }
             if (GUI.Button(new Rect(rect.x - 34f, rect.y + 8f, 26f, 24f), "x"))
                 _dismissed = true;
+        }
+
+        // After each first-time check with nothing to update, say so briefly, so players can
+        // tell the mod is working.
+        private void DrawStartupNotice(float w, float h)
+        {
+            if (Link.Checks == 0 || Link.Updates.Count > 0)
+                return;
+            if (_noticeForCheck == 0)
+            {
+                _noticeForCheck = 1;
+                _noticeUntil = Time.unscaledTime + NoticeSeconds;
+            }
+            if (Time.unscaledTime > _noticeUntil)
+                return;
+            string text;
+            switch (Link.Mode)
+            {
+                case LinkMode.Switchyard:
+                    text = $"Switchyard Link: connected to Switchyard {Link.SwitchyardVersion} · all {Link.Tracked} mods up to date";
+                    break;
+                case LinkMode.SiteOnly:
+                    text = "Switchyard Link: Switchyard isn't running · your mods match railroadermods.com";
+                    break;
+                default:
+                    text = "Switchyard Link: couldn't reach Switchyard or railroadermods.com";
+                    break;
+            }
+            var rect = new Rect(w - 610f, h - 52f, 600f, 40f);
+            GUI.Box(rect, "");
+            GUI.Label(new Rect(rect.x + 12f, rect.y + 10f, rect.width - 24f, 24f), text + "   (Ctrl+Shift+U)", _wrap);
         }
 
         private void DrawWindow(int id)
@@ -109,7 +155,7 @@ namespace SwitchyardLink
             }
             if (Link.Updates.Count == 0)
             {
-                GUILayout.Label("All the mods Switchyard tracks are up to date.", _wrap);
+                GUILayout.Label($"All {Link.Tracked} mods Switchyard tracks are up to date (Switchyard {Link.SwitchyardVersion}).", _wrap);
                 return;
             }
             SeedSelection();
