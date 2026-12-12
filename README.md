@@ -6,6 +6,8 @@ A Railroader 0.6 mod that tells you, inside the game, when your mods have update
 
 Railroader keeps every mod's files open while it runs, so mods can't be updated mid-game. Switchyard Link asks the [Switchyard mod manager](https://github.com/jamesplotts/switchyard) on your computer to install the updates you pick **as soon as you quit the game**. It can also start Railroader again through Steam afterwards.
 
+![Switchyard Link in Railroader, showing a new mod on railroadermods.com](docs/in-game.png)
+
 ## Using it
 
 1. Install [Switchyard](https://github.com/jamesplotts/switchyard/releases/latest) (version 0.4.0 or newer) and keep it running while you play.
