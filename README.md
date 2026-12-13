@@ -19,7 +19,7 @@ Click the **x** beside the notice to hide it until the next time you start the g
 
 ### New mods
 
-Switchyard remembers which mods were on [railroadermods.com](https://railroadermods.com/) at its last check. When new ones have been posted since, a second notice appears above the updates one: **"2 new mods on railroadermods.com"**. The window lists them with **Open page** and **Install when I quit**: Switchyard adds the mod and installs it along with any updates when you close the game. **Dismiss** (or the x on the notice) clears the list.
+Switchyard remembers which mods were on [railroadermods.com](https://railroadermods.com/) at its last check. When new ones have been posted since, a second notice appears above the updates one: **"2 new mods on railroadermods.com"**. The window lists them with **View in Switchyard** (which asks Switchyard to open its Discover tab showing a brief description and a link you can click) and **Install when I quit** (Switchyard adds the mod and installs it along with any updates when you close the game). **Dismiss** (or the x on the notice) clears the list.
 
 ### Without Switchyard
 
@@ -27,11 +27,17 @@ If Switchyard isn't running, the mod says so and does nothing else. If you start
 
 ## Privacy
 
-The mod only talks to Switchyard on your own computer (`http://127.0.0.1`). It never connects to the internet itself; Switchyard does all the checking. The "Open page" buttons open the page in your web browser only when you click them.
+The mod only talks to Switchyard on your own computer (`http://127.0.0.1`). It never connects to the internet or opens external URLs itself — Switchyard handles all checking and opens its own local Discover tab when you click **View in Switchyard**.
 
 ## Building
 
 Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build SwitchyardLink/SwitchyardLink.csproj` (Debug deploys to `Documents/Railroader/ModDev/SwitchyardLink`; `-c Release` makes `bin/SwitchyardLink_<version>.zip`).
+
+## Changelog
+
+### 0.2.1 (2026-12-13)
+- **View in Switchyard** replaces direct external browser launches: clicking it sends a localhost request to Switchyard, which opens its Discover tab with a brief description and clickable link to the mod on railroadermods.com.
+- Removed all `Application.OpenURL` calls from the mod.
 
 ## License
 

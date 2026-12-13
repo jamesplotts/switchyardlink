@@ -11,9 +11,6 @@ namespace SwitchyardLink
         internal Link Link;
 
         private const float RefHeight = 1080f;
-        private const string SwitchyardDownload = "https://github.com/jamesplotts/switchyard/releases/latest";
-        private const string SiteModPage = "https://railroadermods.com/mod/";
-        private const string SiteHome = "https://railroadermods.com/";
 
         private const float NoticeSeconds = 10f;
         private bool _open, _dismissed, _newsDismissed;
@@ -142,8 +139,8 @@ namespace SwitchyardLink
                 GUILayout.BeginHorizontal();
                 string tag = string.IsNullOrEmpty(m.Tagline) ? "" : $"  <color=#999999>{Esc(FirstLines(m.Tagline, 90))}</color>";
                 GUILayout.Label($"<b>{Esc(m.Title)}</b>{tag}", _wrap);
-                if (!string.IsNullOrEmpty(m.Slug) && GUILayout.Button("Open page", GUILayout.Width(130)))
-                    Application.OpenURL(SiteModPage + m.Slug);
+                if (!string.IsNullOrEmpty(m.Slug) && GUILayout.Button("View in Switchyard", GUILayout.Width(185)))
+                    Link.OpenInSwitchyard(m.Slug);
                 GUI.enabled = !Link.Busy;
                 if (m.Queued)
                 {
@@ -155,8 +152,8 @@ namespace SwitchyardLink
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
             }
-            if (n > 4 && GUILayout.Button($"See all {n} on railroadermods.com"))
-                Application.OpenURL(SiteHome);
+            if (n > 4 && GUILayout.Button($"See all {n} in Switchyard"))
+                Link.OpenInSwitchyard("");
             GUILayout.Space(10);
         }
 
@@ -209,8 +206,7 @@ namespace SwitchyardLink
                 default:
                     GUILayout.Label("Switchyard isn't running. Start it to see mod updates and new mods here " +
                                     "(it will be noticed automatically). This mod only talks to Switchyard on this computer.", _wrap);
-                    if (GUILayout.Button("Get Switchyard (free mod manager)"))
-                        Application.OpenURL(SwitchyardDownload);
+                    GUILayout.Label("Get Switchyard (free mod manager) at github.com/jamesplotts/switchyard or railroadermods.com.", _small);
                     break;
             }
 

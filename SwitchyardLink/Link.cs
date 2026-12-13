@@ -144,6 +144,15 @@ namespace SwitchyardLink
                 err => { Error = "Couldn't queue that mod: " + err; Busy = false; });
         }
 
+        // Ask Switchyard to open its Discover tab in the browser showing this mod's
+        // brief description and a link the player can click.
+        internal void OpenInSwitchyard(string slug)
+        {
+            var body = new JObject { ["slug"] = slug ?? "" };
+            Send("POST", "/api/game/open-mod", body.ToString(), 5000, null,
+                err => Error = "Couldn't open Switchyard: " + err);
+        }
+
         // The player has seen the new-mods list: Switchyard stops showing it.
         internal void DismissNews()
         {
