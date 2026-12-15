@@ -39,6 +39,9 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Swi
 
 ## Changelog
 
+### 0.3.1 (2026-12-15)
+- **Switchyard self-update notices**: Shows an in-game notice when a new version of the Switchyard mod manager itself is available, with **Update Switchyard** (tells Switchyard to download and restart itself over localhost) and **Open Switchyard** buttons.
+
 ### 0.3.0 (2026-12-15)
 - **Watch folder downloads**: Shows an in-game notice when viable mod `.zip` files are waiting in Switchyard's Watch Folder (including DLL updates held while Railroader runs) and lets you queue them to install when you quit (individually or **Install all when I quit**).
 - Heartbeats now receive live status updates every 10 seconds so newly dropped watch-folder zips appear in-game automatically.

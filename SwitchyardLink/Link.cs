@@ -55,6 +55,8 @@ namespace SwitchyardLink
         internal int QueuedUpdateCount, QueuedWatchCount, Tracked;
         internal int QueuedCount => QueuedUpdateCount + QueuedWatchCount;
         internal string SwitchyardVersion = "";
+        internal bool SelfUpdateAvailable, SelfCanApply, SelfUpdating;
+        internal string SelfUpdateVersion = "";
         internal int Checks; // finished checks, so the panel can show a one-time "all good" notice
 
         private string _base;
@@ -125,6 +127,10 @@ namespace SwitchyardLink
                     Updates.Clear();
                     NewMods.Clear();
                     WatchZips.Clear();
+                    SelfUpdateAvailable = false;
+                    SelfUpdateVersion = "";
+                    SelfCanApply = false;
+                    SelfUpdating = false;
                     QueuedUpdateCount = 0;
                     QueuedWatchCount = 0;
                     Busy = false;
@@ -155,6 +161,38 @@ namespace SwitchyardLink
             Send("POST", "/api/game/queue-new", body.ToString(), 60000,
                 status => { ApplyStatus(status); Busy = false; },
                 err => { Error = "Couldn't queue that mod: " + err; Busy = false; });
+        }
+
+        // Ask Switchyard to open its web UI to a specific tab (e.g. "settings").
+        internal void OpenSwitchyardUI(string view = "settings")
+        {
+            var body = new JObject { ["view"] = view ?? "" };
+            Send("POST", "/api/game/open-ui", body.ToString(), 5000, null,
+                err => Error = "Couldn't open Switchyard: " + err);
+        }
+
+        // Tell Switchyard to download its latest release and restart itself cleanly.
+        internal void ApplySelfUpdate()
+        {
+            if (SelfUpdating)
+                return;
+            SelfUpdating = true;
+            Error = "";
+            string target = SelfUpdateVersion;
+            Send("POST", "/api/self-update/apply", "{}", 180000,
+                _ =>
+                {
+                    SelfUpdating = false;
+                    SelfUpdateAvailable = false;
+                    LastResult = string.IsNullOrEmpty(target)
+                        ? "Switchyard updated and restarted"
+                        : $"Switchyard updated to {target} and restarted";
+                },
+                err =>
+                {
+                    SelfUpdating = false;
+                    Error = "Couldn't update Switchyard: " + err;
+                });
         }
 
         // Ask Switchyard to open its Discover tab in the browser showing this mod's
@@ -263,6 +301,12 @@ namespace SwitchyardLink
                         Queued = (bool?)z["queued"] ?? false,
                     });
                 }
+            }
+            if (o["selfUpdate"] is JObject su)
+            {
+                SelfUpdateAvailable = (bool?)su["updateAvailable"] ?? false;
+                SelfUpdateVersion = (string)su["latestVersion"] ?? "";
+                SelfCanApply = (bool?)su["canSelfUpdate"] ?? false;
             }
             SwitchyardVersion = (string)o["switchyardVersion"] ?? SwitchyardVersion;
         }

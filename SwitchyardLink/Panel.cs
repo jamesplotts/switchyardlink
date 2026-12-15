@@ -13,8 +13,8 @@ namespace SwitchyardLink
         private const float RefHeight = 1080f;
 
         private const float NoticeSeconds = 10f;
-        private bool _open, _dismissed, _newsDismissed, _watchDismissed;
-        private string _lastWatchKey = "";
+        private bool _open, _dismissed, _newsDismissed, _watchDismissed, _selfUpdDismissed;
+        private string _lastWatchKey = "", _lastSelfUpdVer = "";
         private int _noticeForCheck;      // which check the "all good" notice belongs to
         private float _noticeUntil = -1f;
         private Rect _windowRect = new Rect(0, 0, 780, 600);
@@ -84,6 +84,11 @@ namespace SwitchyardLink
                     _watchDismissed = false;
                 _lastWatchKey = watchKey;
             }
+            if (Link.SelfUpdateAvailable && Link.SelfUpdateVersion != _lastSelfUpdVer)
+            {
+                _selfUpdDismissed = false;
+                _lastSelfUpdVer = Link.SelfUpdateVersion;
+            }
 
             if (!_open)
             {
@@ -98,6 +103,12 @@ namespace SwitchyardLink
                 if (!_watchDismissed && Link.WatchZips.Count > 0)
                 {
                     DrawWatchBadge(w, y);
+                    y -= 60f;
+                    showedBottom = true;
+                }
+                if (!_selfUpdDismissed && Link.SelfUpdateAvailable)
+                {
+                    DrawSelfUpdateBadge(w, y);
                     y -= 60f;
                     showedBottom = true;
                 }
@@ -147,6 +158,38 @@ namespace SwitchyardLink
             }
             if (GUI.Button(new Rect(rect.x - 44f, rect.y + 9f, 34f, 32f), "x"))
                 _watchDismissed = true;
+        }
+
+        // New version of the Switchyard mod manager itself.
+        private void DrawSelfUpdateBadge(float w, float y)
+        {
+            string ver = string.IsNullOrEmpty(Link.SelfUpdateVersion) ? "update" : Link.SelfUpdateVersion;
+            var rect = new Rect(w - 460f, y, 440f, 50f);
+            if (GUI.Button(rect, $"Switchyard {ver} available"))
+            {
+                _open = true;
+                SeedSelection();
+            }
+            if (GUI.Button(new Rect(rect.x - 44f, rect.y + 9f, 34f, 32f), "x"))
+                _selfUpdDismissed = true;
+        }
+
+        private void DrawSelfUpdate()
+        {
+            GUILayout.BeginHorizontal();
+            string cur = string.IsNullOrEmpty(Link.SwitchyardVersion) ? "" : $"  <color=#999999>(running {Esc(Link.SwitchyardVersion)})</color>";
+            GUILayout.Label($"<b>Switchyard {Esc(Link.SelfUpdateVersion)} is available</b>{cur}", _wrap);
+            if (Link.SelfCanApply)
+            {
+                GUI.enabled = !Link.SelfUpdating && !Link.Busy;
+                if (GUILayout.Button(Link.SelfUpdating ? "Updating…" : "Update Switchyard", GUILayout.Width(200)))
+                    Link.ApplySelfUpdate();
+                GUI.enabled = true;
+            }
+            if (GUILayout.Button("Open Switchyard", GUILayout.Width(175)))
+                Link.OpenSwitchyardUI("settings");
+            GUILayout.EndHorizontal();
+            GUILayout.Space(8);
         }
 
         // New mods on railroadermods.com since the last check.
@@ -265,6 +308,11 @@ namespace SwitchyardLink
         private void DrawWindow(int id)
         {
             GUILayout.Space(4);
+            if (Link.SelfUpdateAvailable || Link.SelfUpdating)
+            {
+                _selfUpdDismissed = true; // seen
+                DrawSelfUpdate();
+            }
             if (Link.WatchZips.Count > 0)
             {
                 _watchDismissed = true; // seen
