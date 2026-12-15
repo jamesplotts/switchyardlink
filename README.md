@@ -17,6 +17,10 @@ Railroader keeps every mod's files open while it runs, so mods can't be updated 
 
 Click the **x** beside the notice to hide it until the next time you start the game.
 
+### Watch folder downloads
+
+When you have a **Mod Download Watch Folder** configured in Switchyard (0.6.1+), Switchyard Link automatically notices any viable mod `.zip` files waiting there — including DLL updates held while Railroader is running — and shows a notice in the corner (**"2 downloaded mod zips ready"**). Open it to queue individual zips or **Install all when I quit**, and Switchyard installs them as soon as Railroader closes.
+
 ### New mods
 
 Switchyard remembers which mods were on [railroadermods.com](https://railroadermods.com/) at its last check. When new ones have been posted since, a second notice appears above the updates one: **"2 new mods on railroadermods.com"**. The window lists them with **View in Switchyard** (which asks Switchyard to open its Discover tab showing a brief description and a link you can click) and **Install when I quit** (Switchyard adds the mod and installs it along with any updates when you close the game). **Dismiss** (or the x on the notice) clears the list.
@@ -34,6 +38,10 @@ The mod only talks to Switchyard on your own computer (`http://127.0.0.1`). It n
 Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build SwitchyardLink/SwitchyardLink.csproj` (Debug deploys to `Documents/Railroader/ModDev/SwitchyardLink`; `-c Release` makes `bin/SwitchyardLink_<version>.zip`).
 
 ## Changelog
+
+### 0.3.0 (2026-12-15)
+- **Watch folder downloads**: Shows an in-game notice when viable mod `.zip` files are waiting in Switchyard's Watch Folder (including DLL updates held while Railroader runs) and lets you queue them to install when you quit (individually or **Install all when I quit**).
+- Heartbeats now receive live status updates every 10 seconds so newly dropped watch-folder zips appear in-game automatically.
 
 ### 0.2.1 (2026-12-13)
 - **View in Switchyard** replaces direct external browser launches: clicking it sends a localhost request to Switchyard, which opens its Discover tab with a brief description and clickable link to the mod on railroadermods.com.

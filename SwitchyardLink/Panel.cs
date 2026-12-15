@@ -13,7 +13,8 @@ namespace SwitchyardLink
         private const float RefHeight = 1080f;
 
         private const float NoticeSeconds = 10f;
-        private bool _open, _dismissed, _newsDismissed;
+        private bool _open, _dismissed, _newsDismissed, _watchDismissed;
+        private string _lastWatchKey = "";
         private int _noticeForCheck;      // which check the "all good" notice belongs to
         private float _noticeUntil = -1f;
         private Rect _windowRect = new Rect(0, 0, 780, 600);
@@ -76,13 +77,38 @@ namespace SwitchyardLink
                 e.Use();
             }
 
-            if (!_open && !_newsDismissed && Link.NewMods.Count > 0)
-                DrawNewsBadge(w, h);
+            string watchKey = string.Join("|", Link.WatchZips.Select(z => z.FileName));
+            if (watchKey != _lastWatchKey)
+            {
+                if (!string.IsNullOrEmpty(watchKey))
+                    _watchDismissed = false;
+                _lastWatchKey = watchKey;
+            }
 
-            if (!_open && !_dismissed && (Link.Updates.Count > 0 || Link.QueuedCount > 0))
-                DrawBadge(w, h);
-            else if (!_open)
-                DrawStartupNotice(w, h);
+            if (!_open)
+            {
+                float y = h - BottomMargin;
+                bool showedBottom = false;
+                if (!_dismissed && (Link.Updates.Count > 0 || Link.QueuedCount > 0))
+                {
+                    DrawBadge(w, y);
+                    y -= 60f;
+                    showedBottom = true;
+                }
+                if (!_watchDismissed && Link.WatchZips.Count > 0)
+                {
+                    DrawWatchBadge(w, y);
+                    y -= 60f;
+                    showedBottom = true;
+                }
+                if (!_newsDismissed && Link.NewMods.Count > 0)
+                {
+                    DrawNewsBadge(w, y);
+                    showedBottom = true;
+                }
+                if (!showedBottom)
+                    DrawStartupNotice(w, h);
+            }
 
             if (_open)
             {
@@ -93,13 +119,13 @@ namespace SwitchyardLink
             GUI.matrix = was;
         }
 
-        private void DrawBadge(float w, float h)
+        private void DrawBadge(float w, float y)
         {
             int n = Link.Updates.Count;
             string text = Link.QueuedCount > 0
                 ? $"{Link.QueuedCount} mod{S(Link.QueuedCount)} install when you quit"
                 : $"{n} mod update{S(n)} available";
-            var rect = new Rect(w - 460f, h - BottomMargin, 440f, 50f);
+            var rect = new Rect(w - 460f, y, 440f, 50f);
             if (GUI.Button(rect, text))
             {
                 _open = true;
@@ -109,11 +135,25 @@ namespace SwitchyardLink
                 _dismissed = true;
         }
 
-        // New mods on railroadermods.com since the last check: a second button above the update one.
-        private void DrawNewsBadge(float w, float h)
+        // Mod zips waiting in Switchyard's Watch Folder.
+        private void DrawWatchBadge(float w, float y)
+        {
+            int n = Link.WatchZips.Count;
+            var rect = new Rect(w - 460f, y, 440f, 50f);
+            if (GUI.Button(rect, $"{n} downloaded mod zip{S(n)} ready"))
+            {
+                _open = true;
+                SeedSelection();
+            }
+            if (GUI.Button(new Rect(rect.x - 44f, rect.y + 9f, 34f, 32f), "x"))
+                _watchDismissed = true;
+        }
+
+        // New mods on railroadermods.com since the last check.
+        private void DrawNewsBadge(float w, float y)
         {
             int n = Link.NewMods.Count;
-            var rect = new Rect(w - 460f, h - BottomMargin - 60f, 440f, 50f);
+            var rect = new Rect(w - 460f, y, 440f, 50f);
             if (GUI.Button(rect, $"{n} new mod{S(n)} on railroadermods.com"))
             {
                 _open = true;
@@ -124,6 +164,41 @@ namespace SwitchyardLink
                 _newsDismissed = true;
                 Link.DismissNews();
             }
+        }
+
+        private void DrawWatchZips()
+        {
+            int n = Link.WatchZips.Count;
+            bool anyUnqueued = Link.WatchZips.Any(z => !z.Queued);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"<b>Ready in Watch Folder</b>  <color=#999999>{n} zip{S(n)}</color>", _wrap);
+            GUI.enabled = !Link.Busy;
+            if (anyUnqueued && n > 1 && GUILayout.Button("Install all when I quit", GUILayout.Width(220)))
+                Link.QueueWatchZip("", true, true);
+            if (GUILayout.Button("Dismiss", GUILayout.Width(110)))
+                Link.DismissWatchZips();
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+
+            foreach (WatchZip z in Link.WatchZips.ToList())
+            {
+                GUILayout.BeginHorizontal();
+                string kind = z.IsDll ? "code mod" : "data mod";
+                GUILayout.Label($"<b>{Esc(z.Summary)}</b>  <color=#999999>({kind})</color>", _wrap);
+                GUI.enabled = !Link.Busy;
+                if (z.Queued)
+                {
+                    if (GUILayout.Button("Queued (undo)", GUILayout.Width(170)))
+                        Link.QueueWatchZip(z.FileName, false);
+                }
+                else if (GUILayout.Button("Install when I quit", GUILayout.Width(210)))
+                    Link.QueueWatchZip(z.FileName, true);
+                if (GUILayout.Button("x", GUILayout.Width(36)))
+                    Link.DismissWatchZips(z.FileName);
+                GUI.enabled = true;
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.Space(10);
         }
 
         private void DrawNewMods()
@@ -190,6 +265,11 @@ namespace SwitchyardLink
         private void DrawWindow(int id)
         {
             GUILayout.Space(4);
+            if (Link.WatchZips.Count > 0)
+            {
+                _watchDismissed = true; // seen
+                DrawWatchZips();
+            }
             if (Link.NewMods.Count > 0)
             {
                 _newsDismissed = true; // seen
@@ -285,7 +365,7 @@ namespace SwitchyardLink
             GUI.enabled = !Link.Busy && _selected.Count > 0;
             if (GUILayout.Button($"Update {_selected.Count} when I quit"))
                 Link.Queue(_selected.ToList(), false);
-            GUI.enabled = !Link.Busy && Link.QueuedCount > 0;
+            GUI.enabled = !Link.Busy && Link.QueuedUpdateCount > 0;
             if (GUILayout.Button("Cancel queued updates"))
                 Link.Queue(null, false);
             GUI.enabled = true;

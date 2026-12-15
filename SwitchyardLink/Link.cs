@@ -22,6 +22,12 @@ namespace SwitchyardLink
         public bool Queued;
     }
 
+    internal sealed class WatchZip
+    {
+        public string FileName, Summary, Note;
+        public bool IsDll, Queued;
+    }
+
     internal enum LinkMode
     {
         Looking,    // first check still running
@@ -41,10 +47,13 @@ namespace SwitchyardLink
         internal readonly List<UpdateItem> Updates = new List<UpdateItem>();
         // Mods new on railroadermods.com since Switchyard's previous check (Switchyard remembers the list).
         internal readonly List<NewMod> NewMods = new List<NewMod>();
+        // Mod zips waiting in Switchyard's Watch Folder (e.g. DLL updates held while Railroader runs).
+        internal readonly List<WatchZip> WatchZips = new List<WatchZip>();
         internal int SiteModCount;
         internal bool Busy, Relaunch;
         internal string Error = "", LastResult = "";
-        internal int QueuedCount, Tracked;
+        internal int QueuedUpdateCount, QueuedWatchCount, Tracked;
+        internal int QueuedCount => QueuedUpdateCount + QueuedWatchCount;
         internal string SwitchyardVersion = "";
         internal int Checks; // finished checks, so the panel can show a one-time "all good" notice
 
@@ -74,7 +83,9 @@ namespace SwitchyardLink
             if (Mode == LinkMode.Switchyard && now >= _nextBeat)
             {
                 _nextBeat = now + HeartbeatEvery;
-                Send("POST", "/api/game/heartbeat", "{}", 3000, null, null);
+                Send("POST", "/api/game/heartbeat", "{}", 3000,
+                    status => { if (!Busy && !string.IsNullOrEmpty(status)) ApplyStatus(status); },
+                    null);
             }
             // Switchyard may be started after the game: look for it now and then.
             if (Mode == LinkMode.Offline && !Busy && now >= _nextRetry)
@@ -113,7 +124,9 @@ namespace SwitchyardLink
                     Mode = LinkMode.Offline;
                     Updates.Clear();
                     NewMods.Clear();
-                    QueuedCount = 0;
+                    WatchZips.Clear();
+                    QueuedUpdateCount = 0;
+                    QueuedWatchCount = 0;
                     Busy = false;
                     Checks++;
                 });
@@ -153,6 +166,35 @@ namespace SwitchyardLink
                 err => Error = "Couldn't open Switchyard: " + err);
         }
 
+        // Queue (or unqueue) watch-folder mod zip(s) to install when the game closes.
+        internal void QueueWatchZip(string fileName, bool queue, bool all = false)
+        {
+            var body = new JObject
+            {
+                ["fileName"] = fileName ?? "",
+                ["all"] = all,
+                ["queue"] = queue,
+                ["relaunch"] = Relaunch,
+            };
+            Busy = true;
+            Send("POST", "/api/game/queue-watch", body.ToString(), 10000,
+                status => { ApplyStatus(status); Busy = false; },
+                err => { Error = "Couldn't queue that zip: " + err; Busy = false; });
+        }
+
+        // Dismiss one watch-folder zip (or all when fileName is empty).
+        internal void DismissWatchZips(string fileName = "")
+        {
+            if (string.IsNullOrEmpty(fileName))
+                WatchZips.Clear();
+            else
+                WatchZips.RemoveAll(z => z.FileName == fileName);
+            var body = new JObject { ["fileName"] = fileName ?? "" };
+            Send("POST", "/api/watch/dismiss", body.ToString(), 5000,
+                _ => Send("GET", "/api/game/status", null, 3000, s => { if (!Busy && !string.IsNullOrEmpty(s)) ApplyStatus(s); }, null),
+                null);
+        }
+
         // The player has seen the new-mods list: Switchyard stops showing it.
         internal void DismissNews()
         {
@@ -178,7 +220,8 @@ namespace SwitchyardLink
                     Queued = (bool?)u["queued"] ?? false,
                 });
             }
-            QueuedCount = (o["queued"] as JArray)?.Count ?? 0;
+            QueuedUpdateCount = (o["queued"] as JArray)?.Count ?? 0;
+            QueuedWatchCount = (o["queuedWatch"] as JArray)?.Count ?? 0;
             if (QueuedCount > 0)
                 Relaunch = (bool?)o["relaunch"] ?? Relaunch;
             LastResult = (string)o["lastResult"] ?? "";
@@ -193,6 +236,33 @@ namespace SwitchyardLink
                         Queued = (bool?)m["queued"] ?? false,
                     });
                 SiteModCount = (int?)site["modCount"] ?? SiteModCount;
+            }
+            if (o["watch"] is JObject watch)
+            {
+                WatchZips.Clear();
+                foreach (JToken z in watch["pending"] ?? new JArray())
+                {
+                    string fileName = (string)z["fileName"] ?? "";
+                    var parts = new List<string>();
+                    bool isDll = false;
+                    foreach (JToken m in z["mods"] ?? new JArray())
+                    {
+                        string name = (string)m["name"] ?? "";
+                        string ver = (string)m["version"] ?? "";
+                        if ((bool?)m["isDll"] ?? false)
+                            isDll = true;
+                        if (!string.IsNullOrEmpty(name))
+                            parts.Add(string.IsNullOrEmpty(ver) ? name : name + " " + ver);
+                    }
+                    WatchZips.Add(new WatchZip
+                    {
+                        FileName = fileName,
+                        Summary = parts.Count > 0 ? string.Join(", ", parts) : fileName,
+                        Note = (string)z["note"] ?? "",
+                        IsDll = isDll,
+                        Queued = (bool?)z["queued"] ?? false,
+                    });
+                }
             }
             SwitchyardVersion = (string)o["switchyardVersion"] ?? SwitchyardVersion;
         }
