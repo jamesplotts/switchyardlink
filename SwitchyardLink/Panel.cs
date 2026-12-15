@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using Game.State;
 using UnityEngine;
 
 namespace SwitchyardLink
@@ -14,6 +16,7 @@ namespace SwitchyardLink
 
         private const float NoticeSeconds = 10f;
         private bool _open, _dismissed, _newsDismissed, _watchDismissed, _selfUpdDismissed;
+        private bool _confirmQuit, _savingToQuit;
         private string _lastWatchKey = "", _lastSelfUpdVer = "";
         private int _noticeForCheck;      // which check the "all good" notice belongs to
         private float _noticeUntil = -1f;
@@ -425,7 +428,10 @@ namespace SwitchyardLink
         private void DrawQueued()
         {
             if (Link.QueuedCount == 0)
+            {
+                _confirmQuit = false;
                 return;
+            }
             GUILayout.Label($"{Link.QueuedCount} mod{S(Link.QueuedCount)} will install when you quit Railroader.", _wrap);
             if (Link.Updates.Count == 0)
             {
@@ -437,8 +443,107 @@ namespace SwitchyardLink
                         Link.Queue(new string[0], true);
                 }
             }
+
+            if (_savingToQuit)
+            {
+                GUILayout.Label("Saving your game before quitting…", _wrap);
+                return;
+            }
+
+            if (_confirmQuit)
+            {
+                bool canSave = CanSaveCurrentGame();
+                string rrName = CurrentRailroadName();
+                string prompt = canSave
+                    ? (string.IsNullOrEmpty(rrName)
+                        ? "<b>Save your game before quitting Railroader?</b>"
+                        : $"<b>Save \"{Esc(rrName)}\" before quitting Railroader?</b>")
+                    : "<b>Quit Railroader now and install queued mods?</b>";
+                GUILayout.Label(prompt, _wrap);
+                GUILayout.BeginHorizontal();
+                if (canSave && GUILayout.Button("Save & Quit"))
+                {
+                    _confirmQuit = false;
+                    _savingToQuit = true;
+                    _open = false; // keep Railroader's own overwrite/save alerts uncovered if shown
+                    Link.Error = "";
+                    try
+                    {
+                        PauseMenu.RequestSaveGame(
+                            () =>
+                            {
+                                _savingToQuit = false;
+                                Application.Quit();
+                            },
+                            () =>
+                            {
+                                _savingToQuit = false;
+                                _open = true;
+                                Link.Error = "Save was cancelled or failed — Railroader was not closed.";
+                            });
+                    }
+                    catch (Exception ex)
+                    {
+                        _savingToQuit = false;
+                        _open = true;
+                        Link.Error = "Couldn't save the game: " + ex.Message;
+                    }
+                }
+                if (GUILayout.Button(canSave ? "Quit Without Saving" : "Quit & Install"))
+                {
+                    _confirmQuit = false;
+                    Application.Quit();
+                }
+                if (GUILayout.Button("Cancel", GUILayout.Width(120)))
+                    _confirmQuit = false;
+                GUILayout.EndHorizontal();
+                return;
+            }
+
             if (GUILayout.Button("Quit Railroader now and install"))
-                Application.Quit();
+            {
+                if (IsInLoadedGame())
+                    _confirmQuit = true;
+                else
+                    Application.Quit();
+            }
+        }
+
+        private static bool IsInLoadedGame()
+        {
+            try
+            {
+                return StateManager.Shared != null;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static bool CanSaveCurrentGame()
+        {
+            try
+            {
+                StateManager sm = StateManager.Shared;
+                return sm != null && sm.SaveManager != null && sm.SaveManager.CanSave;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static string CurrentRailroadName()
+        {
+            try
+            {
+                return StateManager.Shared?.RailroadName ?? "";
+            }
+            catch (Exception)
+            {
+                return "";
+            }
         }
 
         // Pre-tick every update that can be installed, once per check.

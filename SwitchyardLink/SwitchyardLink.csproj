@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <GameAssembly Include="Railroader.Modding" />
+    <GameAssembly Include="Railroader" />
     <GameAssembly Include="UnityEngine" />
     <GameAssembly Include="UnityEngine.CoreModule" />
     <GameAssembly Include="UnityEngine.IMGUIModule" />
