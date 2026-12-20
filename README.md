@@ -1,5 +1,7 @@
 # Switchyard Link
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 **Download:** [railroadermods.com/mod/switchyardlink](https://railroadermods.com/mod/switchyardlink) (virus-scanned releases), or install and keep it updated with the [Switchyard mod manager](https://github.com/jamesplotts/switchyard).
 
 A Railroader 0.6 mod that tells you, inside the game, when your mods have updates, and lets you queue them.
@@ -53,4 +55,4 @@ Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build Swi
 
 ## License
 
-MIT
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE)
