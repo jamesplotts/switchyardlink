@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Game.State;
+using Network;
+using UI.CarEditor;
+using UI.Menu;
 using UnityEngine;
 
 namespace SwitchyardLink
@@ -77,6 +80,8 @@ namespace SwitchyardLink
                 _open = !_open;
                 if (_open)
                     SeedSelection();
+                else
+                    _confirmQuit = false;
                 e.Use();
             }
 
@@ -355,7 +360,10 @@ namespace SwitchyardLink
             GUI.enabled = true;
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Close", GUILayout.Width(130)))
+            {
                 _open = false;
+                _confirmQuit = false;
+            }
             GUILayout.EndHorizontal();
             GUI.DragWindow(new Rect(0, 0, 10000, 22));
         }
@@ -450,6 +458,9 @@ namespace SwitchyardLink
                 return;
             }
 
+            if (_confirmQuit && !IsInLoadedGame())
+                _confirmQuit = false;
+
             if (_confirmQuit)
             {
                 bool canSave = CanSaveCurrentGame();
@@ -513,7 +524,12 @@ namespace SwitchyardLink
         {
             try
             {
-                return StateManager.Shared != null;
+                StateManager sm = StateManager.Shared;
+                return sm != null
+                    && sm.IsSessionReady
+                    && !StateManager.IsUnloading
+                    && sm.Storage != null
+                    && !SceneDescriptor.MainMenu.IsLoaded;
             }
             catch (Exception)
             {
@@ -525,8 +541,14 @@ namespace SwitchyardLink
         {
             try
             {
+                if (!IsInLoadedGame())
+                    return false;
                 StateManager sm = StateManager.Shared;
-                return sm != null && sm.SaveManager != null && sm.SaveManager.CanSave;
+                return sm.GameSceneMode == GlobalGameManager.GameSceneMode.Standard
+                    && !DefinitionEditorModeController.IsEditing
+                    && Multiplayer.Mode != ConnectionMode.MultiplayerClient
+                    && sm.SaveManager != null
+                    && sm.SaveManager.CanSave;
             }
             catch (Exception)
             {
@@ -538,7 +560,7 @@ namespace SwitchyardLink
         {
             try
             {
-                return StateManager.Shared?.RailroadName ?? "";
+                return IsInLoadedGame() ? (StateManager.Shared?.Storage?.RailroadName ?? "") : "";
             }
             catch (Exception)
             {
