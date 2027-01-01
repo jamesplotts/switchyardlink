@@ -25,7 +25,7 @@ When you have a **Mod Download Watch Folder** configured in Switchyard (0.6.1+),
 
 ### New mods
 
-Switchyard remembers which mods were on [railroadermods.com](https://railroadermods.com/) at its last check. When new ones have been posted since, a second notice appears above the updates one: **"2 new mods on railroadermods.com"**. The window lists them with **View in Switchyard** (which asks Switchyard to open its Discover tab showing a brief description and a link you can click) and **Install when I quit** (Switchyard adds the mod and installs it along with any updates when you close the game). **Dismiss** (or the x on the notice) clears the list.
+Switchyard remembers which mods were on [railroadermods.com](https://railroadermods.com/) at its last check. When new ones have been posted since, a second notice appears above the updates one: **"2 new mods on railroadermods.com"**. The window lists them with **View in Switchyard** (which asks Switchyard to open its Discover tab showing a brief description and a link you can click) and, for repo-linked mods, **Install when I quit** (Switchyard adds the mod and installs it along with any updates when you close the game). **Dismiss** (or the x on the notice) clears the list.
 
 ### Without Switchyard
 
@@ -40,6 +40,13 @@ The mod only talks to Switchyard on your own computer (`http://127.0.0.1`). It n
 Copy `Paths.user.example` to `Paths.user`, set `GameDir`, then `dotnet build SwitchyardLink/SwitchyardLink.csproj` (Debug deploys to `Documents/Railroader/ModDev/SwitchyardLink`; `-c Release` makes `bin/SwitchyardLink_<version>.zip`).
 
 ## Changelog
+
+### 0.3.3 (2026-12-31)
+- **Upload-only site mods**: Only show **Install when I quit** for new railroadermods.com mods that have a linked Git repository; direct-upload mods still show **View in Switchyard** so you can open their page without hitting a queue error.
+- **Mid-session new-mod badge**: Reset the new-mods corner badge when brand-new mods appear during an active game session instead of keeping it hidden after opening the window once.
+
+### 0.3.2 (2026-12-26)
+- **Main Menu quit**: Do not offer to save the game when clicking **Quit Railroader now and install** from the Main Menu (only offer **Save & Quit** when a standard singleplayer/host railroad is loaded).
 
 ### 0.3.1 (2026-12-15)
 - **Switchyard self-update notices**: Shows an in-game notice when a new version of the Switchyard mod manager itself is available, with **Update Switchyard** (tells Switchyard to download and restart itself over localhost) and **Open Switchyard** buttons.

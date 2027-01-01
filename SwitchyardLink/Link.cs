@@ -18,8 +18,9 @@ namespace SwitchyardLink
 
     internal sealed class NewMod
     {
-        public string Title, Tagline, Slug;
+        public string Title, Tagline, Slug, Repo;
         public bool Queued;
+        public bool CanInstall => !string.IsNullOrEmpty(Repo);
     }
 
     internal sealed class WatchZip
@@ -270,7 +271,10 @@ namespace SwitchyardLink
                 foreach (JToken m in site["newMods"] ?? new JArray())
                     NewMods.Add(new NewMod
                     {
-                        Title = (string)m["title"], Tagline = (string)m["tagline"], Slug = (string)m["slug"],
+                        Title = (string)m["title"],
+                        Tagline = (string)m["tagline"],
+                        Slug = (string)m["slug"],
+                        Repo = ((string)m["repo"] ?? "").Trim(),
                         Queued = (bool?)m["queued"] ?? false,
                     });
                 SiteModCount = (int?)site["modCount"] ?? SiteModCount;

@@ -21,6 +21,7 @@ namespace SwitchyardLink
         private bool _open, _dismissed, _newsDismissed, _watchDismissed, _selfUpdDismissed;
         private bool _confirmQuit, _savingToQuit;
         private string _lastWatchKey = "", _lastSelfUpdVer = "";
+        private readonly HashSet<string> _seenNewsSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int _noticeForCheck;      // which check the "all good" notice belongs to
         private float _noticeUntil = -1f;
         private Rect _windowRect = new Rect(0, 0, 780, 600);
@@ -97,6 +98,8 @@ namespace SwitchyardLink
                 _selfUpdDismissed = false;
                 _lastSelfUpdVer = Link.SelfUpdateVersion;
             }
+            if (Link.NewMods.Any(m => !string.IsNullOrEmpty(m.Slug) && !_seenNewsSlugs.Contains(m.Slug)))
+                _newsDismissed = false;
 
             if (!_open)
             {
@@ -212,9 +215,17 @@ namespace SwitchyardLink
             }
             if (GUI.Button(new Rect(rect.x - 44f, rect.y + 9f, 34f, 32f), "x"))
             {
+                MarkNewsSeen();
                 _newsDismissed = true;
                 Link.DismissNews();
             }
+        }
+
+        private void MarkNewsSeen()
+        {
+            foreach (NewMod m in Link.NewMods)
+                if (!string.IsNullOrEmpty(m.Slug))
+                    _seenNewsSlugs.Add(m.Slug);
         }
 
         private void DrawWatchZips()
@@ -267,15 +278,18 @@ namespace SwitchyardLink
                 GUILayout.Label($"<b>{Esc(m.Title)}</b>{tag}", _wrap);
                 if (!string.IsNullOrEmpty(m.Slug) && GUILayout.Button("View in Switchyard", GUILayout.Width(185)))
                     Link.OpenInSwitchyard(m.Slug);
-                GUI.enabled = !Link.Busy;
-                if (m.Queued)
+                if (m.Queued || m.CanInstall)
                 {
-                    if (GUILayout.Button("Queued (undo)", GUILayout.Width(170)))
-                        Link.QueueNewMod(m.Slug, false);
+                    GUI.enabled = !Link.Busy;
+                    if (m.Queued)
+                    {
+                        if (GUILayout.Button("Queued (undo)", GUILayout.Width(170)))
+                            Link.QueueNewMod(m.Slug, false);
+                    }
+                    else if (GUILayout.Button("Install when I quit", GUILayout.Width(210)))
+                        Link.QueueNewMod(m.Slug, true);
+                    GUI.enabled = true;
                 }
-                else if (GUILayout.Button("Install when I quit", GUILayout.Width(210)))
-                    Link.QueueNewMod(m.Slug, true);
-                GUI.enabled = true;
                 GUILayout.EndHorizontal();
             }
             if (n > 4 && GUILayout.Button($"See all {n} in Switchyard"))
@@ -328,6 +342,7 @@ namespace SwitchyardLink
             }
             if (Link.NewMods.Count > 0)
             {
+                MarkNewsSeen();
                 _newsDismissed = true; // seen
                 DrawNewMods();
             }
